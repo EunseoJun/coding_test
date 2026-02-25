@@ -1,0 +1,30 @@
+# 주사위 굴리기
+
+N, M, x, y, K = map(int, input().split())
+arr = [list(map(int, input().split())) for _ in range(N)]
+# print(arr)
+command = list(map(int, input().split()))
+dice = [0]*6
+dx = [0, 0, 0, -1, 1] # 동서북남, 우좌하상
+dy = [0, 1, -1, 0, 0]
+for c in command:
+    nx, ny = x+dx[c], y+dy[c]
+    if 0<=nx<N and 0<=ny<M: # 밖으로 나가려하면 무시
+        # 주사위 굴리기
+        if c == 1: #동
+            dice = [dice[3], dice[1], dice[0], dice[5], dice[4], dice[2]]
+        elif c == 2: #서
+            dice = [dice[2], dice[1], dice[5], dice[0], dice[4], dice[3]]
+        elif c == 3: #북
+            dice = [dice[4], dice[0], dice[2], dice[3], dice[5], dice[1]]
+        elif c == 4: #남
+            dice = [dice[1], dice[5], dice[2], dice[3], dice[0], dice[4]]
+        # 0인지 확인해서 복사
+        if arr[nx][ny] == 0:
+            arr[nx][ny] = dice[5]
+        else:
+            dice[5] = arr[nx][ny]
+            arr[nx][ny] = 0
+        x = nx
+        y = ny
+        print(dice[0])
