@@ -1,0 +1,42 @@
+# 스타트와 링크
+# 백트래킹 버전
+# 회고: idx를 자주 헷갈린다 하나씩 조합해서 계산해야하는 경우 sidx와 sidx+1임을 생각하기
+import sys
+sys.stdin = open('input_6.txt', 'r')
+
+N = int(input())
+potential = [list(map(int, input().split())) for _ in range(N)]
+minimum = float('inf')
+visited = [False]*N
+
+def dfs(depth, idx):
+    global minimum
+    if depth==(N//2):
+        # 점수 계산하기
+        # print(visited)
+        start = []
+        link = []
+        start_score = 0
+        link_score = 0
+        # 리스트 만들기
+        for lidx in range(N):
+            if visited[lidx] == True:
+                start.append(lidx)
+            else:
+                link.append(lidx)
+        for sidx in range(0, N//2):
+            for eidx in range(sidx+1, N//2):
+                print(sidx, eidx)
+                start_score += potential[start[sidx]][start[eidx]] + potential[start[eidx]][start[sidx]]
+                link_score += potential[link[sidx]][link[eidx]] + potential[link[eidx]][link[sidx]]
+        minimum = min(minimum, abs(start_score-link_score))
+        return
+
+    for sidx in range(idx, N):
+        if visited[sidx] == False:
+            visited[sidx] = True
+            dfs(depth+1, sidx+1)
+            visited[sidx] = False
+
+dfs(0, 0)
+print(minimum)
