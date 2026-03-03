@@ -1,0 +1,91 @@
+# # 연구소 3
+# 바이러스는 활성 상태와 비활성 상태가 있음
+# 처음엔 모두 비활성, 활성인 바이러스는 상하좌우로 모든 빈칸에 동시 복사됨, 1초 걸림
+# 승원이는 연구소의 바이러스 M개를 활성 상태로 변경하려고 함
+# N*N의 격자
+# 연구소는 빈 칸, 벽, 바이러스
+# 연구소의 모든 빈 칸에 바이러스가 있게되는 최소시간 출력
+# 바이러스를 어떻게 놓아도 모든 빈 칸에 바이러스 못 퍼뜨리면 -1
+
+# 백트래킹? or itertools로 조합 뽑아서 돌면서 최소값 갱신도 시간 복잡도 똑같음
+# 백트래킹
+
+# 회고: 문제 더 꼼꼼하게 읽고 예외사항 구현하기
+# ex. 바이러스 칸 도느라 시간 추가 카운트 될 수 있었음
+# q 터지는거 방지하려면 q에 넣고 바로 들어감 처리
+import sys
+# sys.stdin = open('input_6.txt', 'r')
+input = sys.stdin.readline
+from collections import deque
+
+N, M = map(int, input().split())
+arr = []
+virus = []
+empty = N*N
+for i in range(N):
+    row = list(map(int, input().split()))
+    arr.append(row)
+    for j in range(N):
+        if row[j]==2:
+            virus.append((i, j))
+            empty -= 1
+        if row[j] == 1:
+            empty -= 1
+# print(empty)
+minimum = float('inf')
+visited = [False]*len(virus)
+dx = [-1, 1, 0, 0]
+dy = [0, 0, -1, 1]
+
+if empty==0:
+    print(0)
+    exit()
+
+def spread(activate):
+    global minimum
+    v = [[False]*N for _ in range(N)]
+    q = deque()
+    vcnt = 0
+    for vidx in range(M):
+        q.append((virus[activate[vidx]][0], virus[activate[vidx]][1], 0))
+        v[virus[activate[vidx]][0]][virus[activate[vidx]][1]] = True
+    # q에서의 전파를 시간단위로 관리 => 인자 통해서
+    while q:
+        i, j, t = q.popleft()
+        if t>=minimum:
+            return
+
+        for dr in range(4):
+            ni = i+dx[dr]
+            nj = j+dy[dr]
+            if 0<=ni<N and 0<=nj<N and arr[ni][nj] != 1 and v[ni][nj]==False:
+                v[ni][nj] = True
+                q.append((ni, nj, t+1))
+                # 바이러스칸을 도느라 시간이 추가 카운트 될 수 있으므로 여기서 확인하기
+                if arr[ni][nj] == 0:
+                    vcnt += 1
+                    if vcnt == empty:
+                        minimum = min(minimum, t+1)
+                        return
+
+def dfs(depth, idx):
+    if depth==M:
+        # 바이러스 퍼뜨리기
+        activate = []
+        for vidx in range(len(visited)):
+            if visited[vidx]==True:
+                activate.append(vidx)
+        spread(activate)
+        return
+    for sidx in range(idx, len(virus)):
+        visited[sidx] = True
+        dfs(depth+1, sidx+1)
+        visited[sidx] = False
+
+dfs(0, 0)
+if minimum==float('inf'):
+    print(-1)
+else:
+    print(minimum)
+
+
