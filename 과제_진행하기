@@ -1,0 +1,69 @@
+# 프로그래머스 과제진행하기
+# 1시간 28분
+# 회고
+# 전체적인 틀은 맞게 잡았는데 예외사항 하나를 놓쳐서 디버깅이 오래 걸림
+# 예외사항을 충분히 생각하고 구현 시작하기
+
+from collections import deque
+
+def solution(plans):            
+    temp = [] # 미완료 일
+    ans = [] #완료 일
+    # start 시간 계산 쉽게 분 단위로 환산
+    for i in range(len(plans)):
+        time = plans[i][1]
+        new_time = int(time.split(':')[0])*60 + int(time.split(':')[1])
+        plans[i][1] = new_time
+        plans[i][2] = int(plans[i][2])
+        
+    # plans 시간 순서대로 정렬
+    plans.sort(key=lambda x:x[1])
+        
+    # 현재 시간, 다음 일 시작시간 설정
+    now = plans[0][1]
+    next_start = plans[1][1]
+    
+    for idx in range(len(plans)):
+        name, wstart, wrunn = plans[idx]
+        end_time = now+wrunn
+        # 끝 시간이 벗어나면 => 할 수 있는만큼 일하고 temp에 저장, now+next 갱신(마지막 idx 예외처리)
+        # 남은 시간이 0보다 트면 temp에서 일 좀 하기
+            # 아니면?
+        if end_time>next_start:
+            temp.append([name, wrunn - (next_start-now)])
+            # now+next 갱신(마지막 idx 예외처리)
+            now = next_start
+            if idx >= len(plans)-2:
+                next_start = 2000
+            else:
+                next_start = plans[idx+2][1]
+            
+        else:
+            # 끝 시간이 안벗어나면 => ans에 추가,
+            ans.append(name)
+            now = now+wrunn
+            if now<next_start:
+                while temp:
+                    name, remtime = temp.pop()
+                    end_time = now+remtime
+                    if end_time > next_start:
+                        remtime = remtime - (next_start-now)
+                        temp.append([name, remtime])
+                        now = next_start
+                        break
+                    else:
+                        ans.append(name)
+                        now = now+remtime
+            now = next_start
+            if idx >= len(plans)-2:
+                next_start = 2000
+            else:
+                next_start = plans[idx+2][1]
+            
+    
+    while temp:
+        nm = temp.pop()
+        ans.append(nm[0])
+        
+            
+    return ans
