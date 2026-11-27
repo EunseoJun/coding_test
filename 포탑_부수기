@@ -1,0 +1,211 @@
+# 2:33
+# 예외처리는 전부 잘 했는데 인덴트를 잘못넣어서 더 깎였음
+# 앞으로 예외처리 전부 다 잘 한거 같으면 인덴트 확인하기
+
+# N*M 격자, 모든 위치에 포탑 존재
+# 각 포탑마다 공격력 존재, 상황마다 줄거나 늘거나
+# 공격력이 0 이하면 포탑 부서짐+공격 불가, 최초에 부서진 포탑 존재 가능
+#
+# K번 반복됨
+# 부서지지 않은 포탑이 1개가 되면 그 즉시 중지
+# 1. 공격자 선정
+# 가장 약한 포탑이 공격자로 선정됨, 핸디캡 적용되어 N+M만큼의 공격력이 증가됨
+# 포탑선정기준: 1. 공격력이 가장 낮은 포탑
+#             2. 공격력이 가장 낮은 포탑이 2개 이상이면, 가장 최근에 공격한 포탑=>공격시점 저장 필
+#             3. 2개 이상이면 행과 열의 합이 가장 큰 포탑이 가장 약함
+#             4. 2개 이상이면 열 값이 가장 큰 포탑
+#             => 최근 공격 턴, 열+행, 열 sort
+# 2. 공격자의 공격
+# 가장 강한 포탑을 공격
+#         강한 포탑 선정 기준은 약한 포탑과 반대
+#         1. 가장 공격력 높고
+#         2. 공격한지 가장 오래되고
+#         3. 행+열이 가장작고
+#         4. 열값이 가장 작고
+#         => 최근 공격 턴, 열+행, 열 sort reverse
+# 2-1. 레이저 공격
+# 1. 상하좌우 4개 방향
+# 2. 부서진 포탑이 있는 위치는 지날 수 X
+# 3. 가장자리에서 막힌 방향으로 가면 반대 방향으로 나옴
+# 공격자의 위치에서 대상 포탑까지의 최단경로로 공격=>'우하좌상'의 우선순위
+#
+# 최단경로가 없으면
+# 2-2. 포탄 공격
+# 포탄 던짐 주변 8개 방향에도 피해 입음, 공격자 공격력//2만큼 피해
+# 공격자는 해당 공격에 영향 X!!!!
+# 가장자리에 떨어지면 반대편 격자에 입음
+#
+# 3. 공격 받아서 공격력 0이하되면 포탑 부서짐
+# 4. 포탑정비
+# 공격이 끝났으면 부서지지 않은 포탑 중 공격자, 피해자 아닌 포탑들은 1씩 공격력 올라감
+# K번의 공격 후 가장 강한 포탑의 공격력 출력
+
+from collections import deque
+import sys
+sys.stdin = open('input_6.txt', 'r')
+N, M, K = map(int, input().split())
+arr = [list(map(int, input().split())) for _ in range(N)]
+
+attack_experience = [[0]*M for _ in range(N)] # 최근 공격 저장, 공격자 선정시 사용
+
+dx = [0, 1, 0, -1] # 우하좌상
+dy = [1, 0, -1, 0]
+
+
+def find_attcker():
+    global arr
+    global attack_experience
+    power = 5001
+    candidate = []
+    for i in range(N):
+        for j in range(M):
+            # 부서진 포탑은 공격 불가
+            if arr[i][j] != 0:
+                if arr[i][j]<power:
+                    power = arr[i][j]
+                    candidate = [(i, j)]
+                elif arr[i][j] == power:
+                    candidate.append((i, j))
+    if len(candidate)==1:
+        return candidate[0]
+    else:
+        cand_sort = []
+        for ci, cj in candidate:
+            temp = []
+            temp.extend([(ci, cj), attack_experience[ci][cj], ci+cj, cj])
+            cand_sort.append(temp)
+        cand_sort.sort(key=lambda x:(-x[1], -x[2], -x[3])) # 큰 순서대로
+        return cand_sort[0][0]
+
+
+def find_attcked():
+    global arr
+    global attack_experience
+    power = -1
+    candidate = []
+    for i in range(N):
+        for j in range(M):
+            # print('p', power)
+            # 부서진 포탑은 공격 불가
+            if arr[i][j] != 0:
+                if arr[i][j] > power:
+                    power = arr[i][j]
+                    # print('p', power, arr[i][j], i, j)
+                    candidate = [(i, j)]
+                elif arr[i][j] == power:
+                    candidate.append((i, j))
+    if len(candidate) == 1:
+        return candidate[0]
+    else:
+        cand_sort = []
+        for ci, cj in candidate:
+            temp = []
+            temp.extend([(ci, cj), attack_experience[ci][cj], ci + cj, cj])
+            cand_sort.append(temp)
+        cand_sort.sort(key=lambda x: (x[1], x[2], x[3]))  # 작은 순서대로
+        # print(cand_sort)
+        return cand_sort[0][0]
+
+def lazer(attacker, attacked):
+    global arr
+    ati, atj = attacker
+    atei, atej = attacked
+
+    v = [[0]*M for _ in range(N)]
+    q = deque()
+    q.append((ati, atj, []))
+    v[ati][atj] = 1
+    while q:
+        ci, cj, road = q.popleft()
+        for dr in range(4):
+            ni, nj = int((ci+dx[dr])%N), int((cj+dy[dr])%M) # ** 이상하면 확인
+            if v[ni][nj]==0 and arr[ni][nj] != 0:
+                if (ni, nj)==attacked:
+                    road.append((ni, nj))
+                    return road
+                else:
+                    v[ni][nj] = 1
+                    temp = road[:]
+                    temp.append((ni, nj))
+                    q.append((ni, nj, temp))
+    return []
+
+def bomb(attacker, attacked):
+    global arr
+    atp = arr[attacker[0]][attacker[1]]
+    bx = [-1, -1, 0, 1, 1, 1, 0, -1]
+    by = [0, 1, 1, 1, 0, -1, -1, -1]
+    atei, atej = attacked
+    attacked_road = []
+    for dr in range(8):
+        ni, nj = int((atei+bx[dr])%N), int((atej+by[dr])%M)
+        if arr[ni][nj] != 0 and (ni, nj)!=attacker:
+            arr[ni][nj] -= int(atp//2)
+            if arr[ni][nj]<0:
+                arr[ni][nj] = 0
+            attacked_road.append((ni, nj))
+    # 피해자는 다 깎기
+    arr[atei][atej] -= atp
+    attacked_road.append(attacked)
+    if arr[atei][atej]<0:
+        arr[atei][atej] = 0
+    return attacked_road
+
+for t in range(1, K+1):
+    # 1. 공격자 선정 => find_attacker
+    attacker = find_attcker()
+    attack_experience[attacker[0]][attacker[1]] = t
+    # 2. 피해자 선정 => find_attacked
+    attacked = find_attcked()
+    # 피해자 선정 이후에 값 더하기
+    arr[attacker[0]][attacker[1]] += N + M
+    # 2-1. 레이저 => lazer() # 공격 받아서 0 이하되면 그냥 0으로 처리하기
+        # 2-2. if lazer output == []: => 포탄 공격 bomb
+    lazer_attack = lazer(attacker, attacked)
+    if lazer_attack == []:
+        attacked_road = bomb(attacker, attacked)
+        # print(attacked_road)
+        for i in range(N):
+            for j in range(M):
+                if (i, j) not in attacked_road and (i, j) != attacker and arr[i][j] != 0:
+                    arr[i][j] += 1
+    else:
+        apower = arr[attacker[0]][attacker[1]]
+        for lidx in range(len(lazer_attack)):
+            if lidx == len(lazer_attack)-1:
+                arr[lazer_attack[lidx][0]][lazer_attack[lidx][1]] -= apower
+                if arr[lazer_attack[lidx][0]][lazer_attack[lidx][1]]<0:
+                    arr[lazer_attack[lidx][0]][lazer_attack[lidx][1]] = 0
+            else:
+                arr[lazer_attack[lidx][0]][lazer_attack[lidx][1]] -= apower//2
+                if arr[lazer_attack[lidx][0]][lazer_attack[lidx][1]] < 0:
+                    arr[lazer_attack[lidx][0]][lazer_attack[lidx][1]] = 0
+        # 3. 공격 받아서 공격력 0 이하인 포탑 부서짐 => 이미 위에서 처리
+        # 4. 포탑 정비=>정비하면서 살아있는 포탑 세두고
+        for i in range(N):
+            for j in range(M):
+                if (i, j) not in lazer_attack and (i, j) != attacker and arr[i][j] != 0:
+                    arr[i][j] += 1
+    # print(t, arr)
+    # 남은 포탑이 1개면 즉시 중지해버리기
+    remain = 0
+    for i in range(N):
+        for j in range(M):
+            if arr[i][j] != 0:
+                remain += 1
+    if remain == 1:
+        break
+    print(attacker)
+    print(attacked)
+    print(t, arr)
+    print(attack_experience)
+
+strong = 0
+for i in range(N):
+    for j in range(M):
+        if strong<arr[i][j]:
+            strong = arr[i][j]
+
+print(strong)
+
+
