@@ -1,0 +1,141 @@
+# 1:38
+# 자료구조나 좌표값 호출할 때 어떻게 편하게 관리할지 생각하는게 중요
+
+
+# L*L 크기의 체스판 위에서 대결준비
+# 각 칸은 빈칸, 함정, 벽으로 구성되어 있음
+# 왕실 기사들은 자신의 마력으로 상대를 밀칠 수 있음
+# 주어진 (r, c)에서 h*w 크기의 직사각형 형태를 띔, 각 기사의 체력은 k
+# 1. 기사 이동
+# 왕 명령 받은 기사는 상하좌우 중 하나로 한 칸 이동함, 이동하려는 곳에 기사가 있으면 연쇄적으로 한 칸
+# 만약에 끝에 벽이 있으면 움직일 수 x
+# 2. 대결 대미지
+# 명령 받은 기사가 다른 기사를 밀치게되면 밀린 기사들은 피해를 입게 됨
+# 각 기사들은 해당 기사가 이동한 곳에서 몸 안의 함정의 수만큼만 피해를 입음
+# 피해 입은만큼 체력 깎임!, 체력 넘어가면 체스판에서 사라짐
+# '명령 받은 기사는 피해 XX!!'
+# 밀쳐졌어도 함정 없으면 피해 X
+# Q번에 걸친 왕의 명령, Q번의 대결이 모두 끝난 후 생존한 기사들이 받은 대미지의 합 출력=>alive로 살아있는지 확인
+
+import sys
+from collections import deque
+sys.stdin = open('input_6.txt', 'r')
+
+L, N, Q = map(int, input().split())
+wall_arr = [list(map(int, input().split())) for _ in range(L)]
+knight_arr = [[0]*L for _ in range(L)]
+knight = [0]*(N+1) # 1번 기사로 표기해야하기 때문에 N+1!!
+knight_body = [0]*(N+1)
+knight_power = [0]*(N+1) # 호출 편하게 다 짤라놓기
+knight_attacked = [0]*(N+1)
+alive = [0]*(N+1)
+alive[0] = 1 # 없는 기사 죽여놓기
+
+dx = [-1, 0, 1, 0]
+dy = [0, 1, 0, -1] #상우하좌
+
+for idx in range(1, N+1):
+    r, c, h, w, k = map(int, input().split())
+    knight[idx] = [r-1, c-1]
+    knight_body[idx] = [h, w]
+    knight_power[idx] = k
+    for i in range(r-1, r+h-1):
+        for j in range(c-1, c+w-1):
+            knight_arr[i][j] = idx
+
+command = [list(map(int, input().split())) for _ in range(Q)]
+
+def move_knight(kidx, direction):
+    global knight_arr
+    global wall_arr
+    global knight_body
+    global knight
+    global knight_power
+    # 1. 밀어보면서 이동해야할 기사들 set에 넣기=>벽 만나면 비워버리기
+    candidate = set()
+    candidate.add(kidx)
+    # 몸 q에 넣기
+    q = deque()
+    si, sj = knight[kidx]
+    kh, kw = knight_body[kidx]
+    for i in range(si, si+kh):
+        for j in range(sj, sj+kw):
+            q.append((i, j))
+    # 돌다 벽 만나면 set 밀어버리고 break
+    while q:
+        ci, cj = q.popleft()
+        ni, nj = ci+dx[direction], cj+dy[direction]
+        if not (0<=ni<L and 0<=nj<L) or wall_arr[ni][nj] == 2:
+            candidate = set() # 벽에 부딪혔으니 초기화해버리기
+            q = deque() # q도 밀어버리기
+        else:
+            if knight_arr[ni][nj] != kidx and knight_arr[ni][nj] != 0: # 다른 기사 만났을 때
+                if knight_arr[ni][nj] not in candidate: #이미 추가하진 않았는지 확인
+                    nkight = knight_arr[ni][nj]
+                    candidate.add(nkight)
+                    nsi, nsj = knight[nkight]
+                    nkh, nkw = knight_body[nkight]
+                    for i in range(nsi, nsi+nkh): # q에 새기사 몸 추가하기
+                        for j in range(nsj, nsj+nkw):
+                            q.append((i,j))
+    # 2. set add 역순으로 기사 옮기기, 기사 몸 시작점, 기사 arr, 옮기면서 체력 없는 애들 밀어버리기
+    candidate = deque(candidate) #pop해서 쓰기
+    while candidate:
+        cidx = candidate.pop()
+        body = []
+        cki, ckj = knight[cidx]
+        ckh, ckw = knight_body[cidx]
+        for i in range(cki, cki+ckh):
+            for j in range(ckj, ckj+ckw):
+                body.append((i+dx[direction], j+dy[direction]))
+                if knight_arr[i][j] == cidx: # 다른 기사가 이미 채웠을 수도 있으니 검증하기
+                    knight_arr[i][j] = 0
+        # body 값으로 다시 채워주기+장애물 있으면 체력 깎아주기
+        while body:
+            bi, bj = body.pop()
+            knight_arr[bi][bj] = cidx
+            if wall_arr[bi][bj]==1 and cidx != kidx:
+                knight_attacked[cidx] += 1
+                knight_power[cidx] -= 1
+        # knight 시작점 변경해주기
+        knight[cidx] = cki+dx[direction], ckj+dy[direction]
+
+
+def update():
+    global knight_arr
+    global wall_arr
+    global knight_body
+    global knight
+    global knight_power
+
+    for idx in range(1, len(knight)):
+        if knight_power[idx] <= 0:
+            alive[idx] = 1
+            ki, kj = knight[idx]
+            kh, kw = knight_body[idx]
+            for i in range(ki, ki+kh):
+                for j in range(kj, kj+kw):
+                    knight_arr[i][j] = 0
+
+
+
+for kidx, direction in command:
+    if alive[kidx] == 0: # 죽은 기사 번호 줄 수도 있음
+        # 1. 기사 이동 => move_knight()
+        move_knight(kidx, direction)
+        # 2. arr 보면서 죽은애 업데이트 => update()
+        update()
+        # print(knight_arr)
+        # print('시작점', knight)
+        # print('공격당한 수', knight_attacked)
+        # print('체력', knight_power)
+        # print('죽음?', alive)
+        # print(kidx)
+
+
+dem = 0
+for idx in range(1, len(knight)):
+    if alive[idx] == 0:
+        dem += knight_attacked[idx]
+
+print(dem)
