@@ -1,0 +1,134 @@
+# 2
+# 전반적으로 행렬 회전 문제에 약함...
+# 이번에는 읽어오는 곳을 arr에서 읽어서 틀렸음
+# 회전 문제 풀 때에는 회전할 때 읽어오는 부분, 좌표값확인 잘하기
+
+# 5*5의 격자
+# 각 칸에는 다양한 유물조각, 유물조각은 총 7가지 종류
+#
+# 3*3 격자 선택해서 회전 가능, 격자는 시계 방향으로 90, 180, 270도로 돎
+# 선택된 격자는 항상 회전 해야 함
+# 회전 중심좌표 설정하고 회전
+# 회전목표
+# 가능한 회전 방법중
+# 1. 유물 1차 가치를 최대화하고
+# 2. 회전한 각도가 가장 작은 방법 선택
+# 3. 회전 중심 좌표의 열이 가장 작은 구간, 행이 가장 작은 구간
+#
+# 2. 유물 획득
+# 1. 상하좌우로 인접한 같은 종류의 유물 조각은 연결되어 있음. 이 조각들이 3개 이상 연결된 경우
+# 조각이 모여 유물이 되고 사라짐
+# 유물의 가치는 모인 조각의 개수와 같음
+# 새로운 조각은 열번호 작고, 행 번호 큰 순으로
+#
+# 3. 유물 연쇄 획득
+# 새로운 유물 조각이 생기고도 3개 이상 연결될 수 있음. 더이상 3개 이상 연결되지 않아 유물이 될 수 없을 때까지 반복
+#
+# 4. 탐사 반복
+# 1~K턴 반복
+# 각 턴마다 유물의 가치의 총합을 출력하는 프로그램 작성,
+# 만약 탐사 진행 과정 중 유물을 획득할 수 없다면 탐사 즉시 종료
+# 종료 턴에는 아무 값도 출력 X
+
+import sys
+sys.stdin = open('input_6.txt', 'r')
+from collections import deque
+
+K, M = map(int, input().split())
+arr = [list(map(int, input().split())) for _ in range(5)]
+new = deque(map(int, input().split()))
+answer = [0]*(K+1)
+
+def rotate(i, j, ang):
+    global arr
+    temp_arr = [row[:] for row in arr]
+    mini_arr = [[0]*3 for _ in range(3)]
+    for _ in range(int(ang/90)):
+        for ri in range(3):
+            for rj in range(3):
+                mini_arr[rj][3-ri-1] = temp_arr[i+ri][j+rj]
+        for ri in range(3):
+            for rj in range(3):
+                temp_arr[i+ri][j+rj] = mini_arr[ri][rj]
+    # print(temp_arr)
+
+    return temp_arr
+
+
+def estimate(temp_arr, mode):
+    global t
+    global arr
+    dx = [-1, 1, 0, 0]
+    dy = [0, 0, -1, 1]
+    v = [[0]*5 for _ in range(5)]
+    result_value = 0
+    coor = []
+    for i in range(5):
+        for j in range(5):
+            if v[i][j] == 0:
+                q = deque()
+                q.append((i, j, temp_arr[i][j]))
+                cnt = 1
+                v[i][j] = 1
+                temp_coor = []
+                temp_coor.append((i, j))
+                while q:
+                    ci, cj, num = q.popleft()
+                    for dr in range(4):
+                        ni, nj = ci+dx[dr], cj+dy[dr]
+                        if 0<=ni<5 and 0<=nj<5 and v[ni][nj]==0 and temp_arr[ni][nj]==num:
+                            cnt+=1
+                            v[ni][nj] = 1
+                            q.append((ni, nj, num))
+                            temp_coor.append((ni, nj))
+                if cnt>=3:
+                    result_value+=cnt
+                    coor.extend(temp_coor)
+    if mode == 0:
+        return result_value
+    elif mode == 1:
+        answer[t] += len(coor)
+        coor.sort(key=lambda x:(x[1], -x[0]))
+        for ci, cj in coor:
+            temp_arr[ci][cj] = new.popleft()
+        arr = [row[:] for row in temp_arr]
+
+
+
+for t in range(1, K+1):
+    # 1. 중심좌표 입력하면서 돌리기 => 최종 결정 좌표 출력 => rotate_arr()
+    candidate = []
+    max_value = 0
+    for i in range(3):
+        for j in range(3):
+            for ang in [90, 180, 270]:
+                value = estimate(rotate(i, j, ang), 0)
+                if value>max_value:
+                    max_value = value
+                    candidate = [(i, j, ang)]
+                elif value==max_value and value != 0:
+                    candidate.append((i, j, ang))
+    # print(candidate)
+    # 2. 유물 못만들면 break하기
+    if candidate == []:
+        break
+    # 3. 유물 획득하기, 연쇄적으로 되게 하기 =>
+    else:
+        candidate.sort(key=lambda x: (x[2], x[1], x[0]))
+        estimate(rotate(candidate[0][0], candidate[0][1], candidate[0][2]), 1)
+        # print(arr)
+        while estimate(arr, 0)>=3:
+            estimate(arr, 1)
+            # print(arr)
+    # break
+    # print(arr)
+answer_res = []
+for idx in range(1, K+1):
+    if answer[idx]>0:
+        answer_res.append(answer[idx])
+
+if answer_res == []:
+    pass
+else:
+    for idx in range(len(answer_res)):
+        print(answer_res[idx], end=' ')
