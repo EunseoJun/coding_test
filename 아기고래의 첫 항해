@@ -1,0 +1,148 @@
+# 1: 45
+# 메모리 터짐, 이미 방문한 행렬 조건 걸 때 이미 q에 들어간 부분도 q에 넣어서 q가 너무 커졌기 때문
+# 이런 부분 유의하기
+# 회전, bfs시 visit 관리 잘하기
+
+
+# 아기고래항해
+# 아기고래 한마리 있음. 아기고래는 엄마고래로부터 독립해서 탐험!
+# 바다는 N*N크기의 격자, 격자의 각 칸은 바다(0), 암초(1)
+# 고래는 (r, c)에서 출발, 처음 바라보는 방향은 d 상하좌우
+# 아기고래의 목표는 헤엄칠 수 있는 모든 바다를 탐험하는것
+# 1. 인접 탐험
+# 아기고래는 현재 위치에서 상화좌우로 인접한 칸 중, 아직 방문하지 않은 칸이 있다면 다음의 우선순위대로 이동
+# 1. 현재 바라보는 방향으로 직진
+# 2. 좌회전 후 직진
+# 3. 우회전 후 직진
+# 4. 반대로 회전 후 직진
+#
+# 이동하면 바라보는 방향은 이동한 방향으로 갱신
+# 이 과정을 인접한 칸에 방문 가능한 바다가 없을 때까지 반복
+#
+# 2. 가장 가까운 바다로 이동
+# 2-1. 인접한 칸에 방문 가능 바다가 없으면, 아직 방문하지 않은 바다 중 현재 위치에 가장 가까운 칸을 찾아 이동
+# 거리는 상하좌우로 인접칸 이동하여 도달한 이동횟수(bfs), 암초는 못지나감, 이미 방문 바다는 지나감 => 고래~바다 이동할 때 우선순위 좌하우상으로! => bfs에서 dx 다시 지정해서 쓰기
+# 가까운 칸 여러개면, 행작열작
+# 선택한 칸까지 최단 거리로 이동합니다. 매 이동마다 선택한 칸까지의 거리가 1 줄어드는 인접한 칸 중 하나로 이동하며, 그러한 칸이 여러 개라면 좌, 하, 우, 상 순서의 우선순위로 선택합니다.
+# 도착후 바라보는 방향은 마지막 이동 방향으로 갱신됨
+#
+# 모든 바다를 방문하면 종료, 아기 고래가 방문하는 바다칸의 위치를 방문 순서대로 출력, 시작위치 포함
+
+import sys
+sys.stdin = open('input_6.txt', 'r')
+from collections import deque
+
+N, wi, wj, d = map(int, input().split())
+d-=1
+wi -= 1
+wj -= 1
+arr = [list(map(int, input().split())) for _ in range(N)]
+visited = [] # 방문 행렬
+visited.append((wi, wj))
+seq = [] # 순서저장행렬
+seq.append((wi+1, wj+1)) # 출력 시에는 다 +1
+
+ddx = [-1, 1, 0, 0]
+ddy = [0, 0, -1, 1] # 아기고래가 바라보는 방향은 상하좌우
+
+
+cnt = 0
+for i in range(N):
+    for j in range(N):
+        if arr[i][j] == 0:
+            cnt+=1
+
+def near_ocean():
+    global wi, wj
+    global d
+    # print('d', d)
+    dx = []
+    dy = []
+    if d == 0:
+        dx = [-1, 0, 0, 1] # 상좌우하
+        dy = [0, -1, 1, 0]
+    elif d==1:
+        dx = [1, 0, 0, -1] # 하우좌상
+        dy = [0, 1, -1, 0]
+    elif d==2:
+        dx = [0, 1, -1, 0] #좌하상우
+        dy = [-1, 0, 0, 1]
+    elif d==3:
+        dx = [0, -1, 1, 0] # 우상하좌
+        dy = [1, 0, 0, -1]
+    # 탐험하기
+    candidate = []
+    for dr in range(4):
+        ni, nj = wi+dx[dr], wj+dy[dr]
+        if 0<=ni<N and 0<=nj<N and arr[ni][nj]==0 and (ni, nj) not in visited:
+            candidate.append(dr)
+            break
+    if candidate==[]:
+        return 1
+    else:
+        # print('dr', dr)
+        nwi, nwj = wi+dx[candidate[0]], wj+dy[candidate[0]]
+        seq.append((nwi+1, nwj+1))
+        # visited[nwi][nwj] = 1
+        visited.append((nwi, nwj))
+        wi, wj = nwi, nwj
+        for dr in range(4):
+            if (ddx[dr], ddy[dr])==(dx[candidate[0]], dy[candidate[0]]):
+                d = dr
+        return 0
+
+def move():
+    global wi, wj
+    global d
+    global visited
+    dx = [0, 1, 0, -1]
+    dy = [-1, 0, 1, 0] #좌하우상
+    candidate = []
+    min_dist = N*N
+    q = deque()
+    q.append((wi, wj, 0))
+    v = []
+    v.append((wi, wj))
+    while q:
+        ci, cj, dist = q.popleft()
+        for dr in range(4):
+            ni, nj = ci+dx[dr], cj+dy[dr]
+            if 0 <= ni < N and 0 <= nj < N and arr[ni][nj] == 0 and dist <= min_dist:
+                if (ni, nj) in v:  # 이번 BFS에서 이미 큐에 넣은 칸 → 무시
+                    continue
+                if (ni, nj) not in visited:  # 미방문 바다 → 후보
+                    if dist + 1 == min_dist:
+                        candidate.append((ni, nj, dr))
+                    elif dist + 1 < min_dist:
+                        candidate = [(ni, nj, dr)]
+                        min_dist = dist + 1
+                else:  # 방문한 바다 → 지나갈 수 있으니 큐에 추가
+                    q.append((ni, nj, dist + 1))
+                    v.append((ni, nj))
+    if candidate==[]:
+        return
+    else:
+        candidate.sort(key=lambda x:(x[0], x[1]))
+        # print(candidate)
+        # print(candidate[0][2])
+        seq.append((candidate[0][0]+1, candidate[0][1]+1))
+        wi = candidate[0][0]
+        wj = candidate[0][1]
+        # visited[wi][wj] = 1
+        visited.append((wi, wj))
+        for ddr in range(4):
+            if (dx[candidate[0][2]], dy[candidate[0][2]]) == (ddx[ddr], ddy[ddr]):
+                d = ddr
+
+while len(seq) != cnt: # 탐험이 전부 끝날 때까지
+    # 1. 인접 탐험 => near_ocean() return 0, 1
+    near = near_ocean()
+    # 2. 가장 가까운 바다 => move() => near_ocean의 return값이 없으면 실행하도록
+    if near:
+        move()
+    # print(wi, wj, d)
+    # print('--')
+
+for idx in range(len(seq)):
+    print(seq[idx][0], seq[idx][1])
+
